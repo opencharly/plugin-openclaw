@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"sort"
 	"strings"
 
 	"github.com/opencharly/plugin-openclaw/candy/plugin-openclaw/params"
@@ -31,7 +32,7 @@ type cliCall struct {
 // rather than an HTTP probe from the host.
 func isCLIMethod(m string) bool {
 	switch m {
-	case "status", "models", "channels", "version":
+	case "status", "models", "channels", "version", "providers":
 		return true
 	}
 	return false
@@ -64,6 +65,11 @@ func resolveCLICall(m string) (cliCall, error) {
 		return cliCall{Args: []string{"channels", "status"}}, nil
 	case "version":
 		return cliCall{Args: []string{"--version"}}, nil
+	case "providers":
+		// The CONFIGURED provider set. Measured on openclaw@2026.12.1: `models status`
+		// names only providers that carry a credential, and `models list` needs the
+		// provider reachable to discover its models, so neither says what is wired.
+		return cliCall{Args: []string{"config", "get", "models.providers", "--json"}}, nil
 	}
 	return cliCall{}, fmt.Errorf("openclaw: unknown CLI method %q", m)
 }
@@ -110,6 +116,10 @@ func invokeCLI(ctx context.Context, cc kit.CheckContext, op *spec.Op, in *params
 	if err != nil {
 		return sdk.ResultJSON("fail", fmt.Sprintf("openclaw: %s: %v", in.Method, err))
 	}
+	if in.Method == "providers" {
+		out, runErr := providersVerdict(stdout, stderr, exit, in.Providers)
+		return sdk.VerbVerdict("openclaw", in.Method, out, runErr, op, false)
+	}
 	out := stdout
 	if in.JSONPath != "" {
 		out = extractJSONPath(stdout, in.JSONPath)
@@ -121,6 +131,55 @@ func invokeCLI(ctx context.Context, cc kit.CheckContext, op *spec.Op, in *params
 		runErr = fmt.Errorf("openclaw %s exited %d: %s", in.Method, exit, strings.TrimSpace(stderr))
 	}
 	return sdk.VerbVerdict("openclaw", in.Method, out, runErr, op, false)
+}
+
+// unsetProvidersMessage is how openclaw (measured on 2026.12.1) reports a config path that
+// has no authored value: `config get models.providers --json` exits 1 with
+// {"ok": false, "error": {"message": "Config path is valid but unset: models.providers. …"}}.
+// That one case means "no provider is wired", not a failure of the probe.
+const unsetProvidersMessage = "Config path is valid but unset"
+
+// providersVerdict turns the output of `openclaw config get models.providers --json` into
+// the `providers` method's result: stdout is the wired provider ids, sorted, one per
+// line; the error names every expected id that is not wired. An unset models.providers
+// is an empty set; any other failure of the CLI is an error.
+func providersVerdict(stdout, stderr string, exit int, expected []string) (string, error) {
+	wired := map[string]bool{}
+	if exit != 0 {
+		var reply struct {
+			OK    bool `json:"ok"`
+			Error struct {
+				Message string `json:"message"`
+			} `json:"error"`
+		}
+		if json.Unmarshal([]byte(stdout), &reply) != nil || reply.OK || !strings.Contains(reply.Error.Message, unsetProvidersMessage) {
+			return stdout, fmt.Errorf("openclaw providers exited %d: %s", exit, strings.TrimSpace(stdout+" "+stderr))
+		}
+	} else {
+		var providers map[string]json.RawMessage
+		if err := json.Unmarshal([]byte(stdout), &providers); err != nil {
+			return stdout, fmt.Errorf("openclaw providers: models.providers is not a JSON object: %v", err)
+		}
+		for id := range providers {
+			wired[id] = true
+		}
+	}
+	ids := make([]string, 0, len(wired))
+	for id := range wired {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+	out := strings.Join(ids, "\n")
+	var missing []string
+	for _, id := range expected {
+		if !wired[id] {
+			missing = append(missing, id)
+		}
+	}
+	if len(missing) > 0 {
+		return out, fmt.Errorf("openclaw providers: not wired: %s (wired: %s)", strings.Join(missing, ", "), strings.Join(ids, ", "))
+	}
+	return out, nil
 }
 
 // extractJSONPath pulls a dotted path out of a JSON document (e.g. "status" from

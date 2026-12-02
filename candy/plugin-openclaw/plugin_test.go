@@ -1,6 +1,7 @@
 package openclaw
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -38,6 +39,7 @@ func TestResolveCLICall(t *testing.T) {
 		{"models", []string{"models", "status"}},
 		{"channels", []string{"channels", "status"}},
 		{"version", []string{"--version"}},
+		{"providers", []string{"config", "get", "models.providers", "--json"}},
 	}
 	for _, c := range cases {
 		call, err := resolveCLICall(c.method)
@@ -61,7 +63,7 @@ func TestResolveCLICall(t *testing.T) {
 
 // TestIsCLIMethod pins the HTTP-vs-CLI split.
 func TestIsCLIMethod(t *testing.T) {
-	for _, m := range []string{"status", "models", "channels", "version"} {
+	for _, m := range []string{"status", "models", "channels", "version", "providers"} {
 		if !isCLIMethod(m) {
 			t.Errorf("isCLIMethod(%q) = false, want true", m)
 		}
@@ -69,6 +71,70 @@ func TestIsCLIMethod(t *testing.T) {
 	for _, m := range []string{"health", "ready", "startup"} {
 		if isCLIMethod(m) {
 			t.Errorf("isCLIMethod(%q) = true, want false", m)
+		}
+	}
+}
+
+// The fixtures below are the verbatim outputs of `openclaw config get models.providers --json`
+// measured on openclaw@2026.12.1 (6a27c35): a config that wires ollama + strata, and a config
+// whose models.providers is unset (which the CLI reports with exit 1).
+const (
+	wiredProvidersJSON = `{
+  "ollama": {
+    "baseUrl": "http://127.0.0.1:11434",
+    "api": "ollama",
+    "models": []
+  },
+  "strata": {
+    "baseUrl": "http://127.0.0.1:8000/v1",
+    "api": "openai-completions",
+    "models": [{"id": "qwen", "name": "qwen"}]
+  }
+}`
+	unsetProvidersJSON = `{
+  "ok": false,
+  "error": {
+    "type": "cli_error",
+    "message": "Config path is valid but unset: models.providers. The runtime default applies until you set an authored value with openclaw config set models.providers <value>."
+  }
+}`
+)
+
+// TestProvidersVerdict pins the `providers` method: the wired set is the configured
+// models.providers keys, an unset path is the empty set, a missing expected id fails and is
+// named, and any other CLI failure fails.
+func TestProvidersVerdict(t *testing.T) {
+	cases := []struct {
+		name     string
+		stdout   string
+		exit     int
+		expected []string
+		wantOut  string
+		wantErr  string // substring; "" = no error
+	}{
+		{"wired, nothing expected", wiredProvidersJSON, 0, nil, "ollama\nstrata", ""},
+		{"wired, all expected", wiredProvidersJSON, 0, []string{"strata", "ollama"}, "ollama\nstrata", ""},
+		{"wired, one missing", wiredProvidersJSON, 0, []string{"ollama", "comfy"}, "ollama\nstrata", "not wired: comfy (wired: ollama, strata)"},
+		{"unset, nothing expected", unsetProvidersJSON, 1, nil, "", ""},
+		{"unset, one expected", unsetProvidersJSON, 1, []string{"ollama"}, "", "not wired: ollama"},
+		{"other CLI failure", `{"ok": false, "error": {"message": "gateway config unreadable"}}`, 1, nil, "", "exited 1"},
+		{"not JSON on failure", "boom", 2, nil, "", "exited 2"},
+		{"not an object on success", `["ollama"]`, 0, nil, "", "not a JSON object"},
+	}
+	for _, c := range cases {
+		out, err := providersVerdict(c.stdout, "", c.exit, c.expected)
+		if c.wantErr == "" {
+			if err != nil {
+				t.Errorf("%s: unexpected error %v", c.name, err)
+				continue
+			}
+			if out != c.wantOut {
+				t.Errorf("%s: out = %q, want %q", c.name, out, c.wantOut)
+			}
+			continue
+		}
+		if err == nil || !strings.Contains(err.Error(), c.wantErr) {
+			t.Errorf("%s: err = %v, want it to contain %q", c.name, err, c.wantErr)
 		}
 	}
 }

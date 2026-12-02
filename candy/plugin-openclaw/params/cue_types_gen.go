@@ -5,7 +5,7 @@ package params
 // The `openclaw` plugin's OWN CUE schema — the typed plugin_input for the
 // `openclaw` check verb, which probes a running OpenClaw 2.0 gateway: liveness /
 // readiness / startup via the /healthz /readyz /startupz HTTP probe endpoints, and
-// gateway state (status, models, channels, version) via the in-venue `openclaw` CLI.
+// gateway state (status, models, channels, version, providers) via the in-venue `openclaw` CLI.
 //
 // SELF-CONTAINED by contract: it references NO base def, so it compiles standalone
 // (both `cue exp gengotypes` and the host's load-gate compile) AND splices onto the
@@ -21,20 +21,31 @@ type OpenclawInput struct {
 	// desugars to {method: "health"}).
 	//
 	// HTTP probe methods (health/ready/startup) are issued from the charly HOST against
-	// the resolved gateway endpoint; CLI methods (status/models/channels/version) run
-	// inside the venue where the `openclaw` binary is installed. All are read-only —
-	// there are no mutating methods in this first cut.
-	Method string `json:"method"`
+	// the resolved gateway endpoint; CLI methods (status/models/channels/version/providers)
+	// run inside the venue where the `openclaw` binary is installed. All are read-only —
+	// there are no mutating methods.
+	//
+	// providers — the model providers the gateway's config wires: the keys of
+	// `openclaw config get models.providers --json`, one id per stdout line. It is the
+	// configured set (measured on openclaw@2026.12.1), not `models status`'s auth list
+	// (which names only providers that carry a credential) nor `models list` (which needs
+	// the provider reachable to discover its models).
+	Method string `yaml:"method,omitempty" json:"method"`
 
 	// port — the gateway port to probe. Default 18789 (the openclaw candy's published
 	// port, relayed from the loopback-bound gateway by socat).
-	Port int64 `json:"port,omitempty"`
+	Port int64 `yaml:"port,omitempty" json:"port,omitempty"`
 
 	// timeout — the HTTP probe timeout. Default 10s.
-	Timeout string `json:"timeout,omitempty"`
+	Timeout string `yaml:"timeout,omitempty" json:"timeout,omitempty"`
 
 	// json_path — a dotted path into the JSON response; when set, the verb's stdout is
 	// the value at that path rather than the whole document, so a `stdout:` matcher can
 	// assert one field without pattern-matching a blob.
-	JSONPath string `json:"json_path,omitempty"`
+	JSONPath string `yaml:"json_path,omitempty" json:"json_path,omitempty"`
+
+	// providers — for method `providers`: the provider ids that MUST be wired. The step
+	// fails, naming every missing id, when any is absent from the gateway's configured
+	// `models.providers`. Absent or empty, the step only lists what is wired.
+	Providers []string `yaml:"providers,omitempty" json:"providers,omitempty"`
 }
