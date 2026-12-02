@@ -3,7 +3,7 @@ plugin-openclaw:
         description: |-
             OUT-OF-TREE charly plugin serving the `openclaw` check verb — a standalone
             Go module (go.mod + main.go) that probes a running OpenClaw 2.0 gateway
-            (the probe surface described below is verified against npm `openclaw@2026.9.8`),
+            (the probe surface described below is verified against npm `openclaw@2026.12.1`),
             served OUT-OF-PROCESS over go-plugin gRPC via the charly plugin SDK
             (github.com/opencharly/sdk). charly's loader fetches this candy's repo,
             go-builds the provider binary on the HOST, and serves it via LocalTransport —
@@ -15,10 +15,10 @@ plugin-openclaw:
             OpenClaw 2.0 added for orchestrators — from the charly host against the
             resolved gateway endpoint (cc.ResolveEndpoint + cc.HTTPDo, so one authored
             step works unchanged against a pod's published port and a VM's forwarded one).
-            CLI methods (status/models/channels/version) run the `openclaw` binary INSIDE
+            CLI methods (status/models/channels/version/providers) run the `openclaw` binary INSIDE
             the venue over the reverse channel (cc.Exec), where the gateway CLI connects
             to the loopback gateway over WebSocket. All methods are read-only; there are
-            no mutating methods in this first cut.
+            no mutating methods.
 
             It is NOT a re-skin of the generic `http:` verb. `http:` already covers URL +
             status + body/header matchers, and this plugin exists for the two things it
