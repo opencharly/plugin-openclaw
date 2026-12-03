@@ -26,7 +26,7 @@
 	// configured set (measured on openclaw@2026.12.1), not `models status`'s auth list
 	// (which names only providers that carry a credential) nor `models list` (which needs
 	// the provider reachable to discover its models).
-	method: "health" | "ready" | "startup" | "status" | "models" | "channels" | "version" | "providers"
+	method: or(_openclawMethodWord)
 
 	// port — the gateway port to probe. Default 18789 (the openclaw candy's published
 	// port, relayed from the loopback-bound gateway by socat).
@@ -45,3 +45,21 @@
 	// `models.providers`. Absent or empty, the step only lists what is wired.
 	providers?: [...string & !=""]
 }
+
+// --- vocabulary tables (S3) --------------------------------------------------
+// Every closed set of words is a table keyed by word, and its word list is derived
+// from the table and used as `or()` of that list (§10.1 S3, D-PAT-3). The table and
+// the enum it feeds therefore cannot disagree, and a new method is ONE row here.
+// `@vocab` names the owner (§3.1): the set is compiled into THIS plugin, so the owner
+// is the plugin's own word `openclaw`.
+_openclawMethod: {
+	health: {}
+	ready: {}
+	startup: {}
+	status: {}
+	models: {}
+	channels: {}
+	version: {}
+	providers: {}
+} @vocab(openclaw)
+_openclawMethodWord: [for w, _ in _openclawMethod {w}]
