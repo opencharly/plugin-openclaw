@@ -15,7 +15,7 @@ Canonical files:
   `cmd/serve/main.go`.
 - `charly.yml` — the root manifest (`discover: candy`) + the `openclaw-skill:`
   skill entity.
-- `.github/workflows/tag-on-merge.yml` — CalVer tag + `CHANGELOG/` on merge.
+- `.github/workflows/tag-on-merge.yml` — the CalVer tag at every merge commit.
 - `README.md` — user overview only; never agent guidance.
 
 ## Load these skills first (R0)
