@@ -27,7 +27,7 @@ type OpenclawInput struct {
 	//
 	// providers — the model providers the gateway's config wires: the keys of
 	// `openclaw config get models.providers --json`, one id per stdout line. It is the
-	// configured set (measured on openclaw@2026.12.1), not `models status`'s auth list
+	// configured set, not `models status`'s auth list
 	// (which names only providers that carry a credential) nor `models list` (which needs
 	// the provider reachable to discover its models).
 	Method string `yaml:"method,omitempty" json:"method"`
