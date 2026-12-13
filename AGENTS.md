@@ -3,8 +3,9 @@
 Standalone out-of-tree plugin repo serving the `openclaw:` gateway check verb
 (`verb:openclaw`). The plugin is a Go module at `candy/plugin-openclaw/` (module
 path `github.com/opencharly/plugin-openclaw/candy/plugin-openclaw`); the root
-`charly.yml` declares `discover: candy` (so the repo is a project and its candy is
-scanned) and carries the embedded `openclaw-skill:` skill entity.
+`charly.yml` declares `discover: candy`, so the repo is a project and its candy is
+scanned, and in `plugin:` the plugins its documents use. The `openclaw-skill:`
+skill entity is in the candy manifest.
 
 Canonical files:
 
@@ -13,8 +14,7 @@ Canonical files:
 - `candy/plugin-openclaw/` — the Go source: `plugin.go`, `provider.go`,
   `methods.go`, `schema/openclaw.cue`, `params/cue_types_gen.go`,
   `cmd/serve/main.go`.
-- `charly.yml` — the root manifest (`discover: candy`) + the `openclaw-skill:`
-  skill entity.
+- `charly.yml` — the root project manifest (`discover: candy`, `plugin:`).
 - `.github/workflows/tag-on-merge.yml` — the CalVer tag at every merge commit.
 - `README.md` — user overview only; never agent guidance.
 
