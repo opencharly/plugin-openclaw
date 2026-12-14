@@ -63,8 +63,8 @@ verb in a plan:
 - `candy/plugin-openclaw/` — the plugin module: `plugin.go` (provider + meta),
   `provider.go`, `methods.go`, `schema/openclaw.cue` (the self-contained
   `#OpenclawInput`), `params/cue_types_gen.go`, and `cmd/serve/main.go`.
-- `charly.yml` — the root project manifest (`discover: candy`) + the embedded
-  `openclaw-skill:` skill entity.
+- `charly.yml` — the root project manifest (`discover: candy`, `plugin:`); the
+  `openclaw-skill:` skill entity is in the candy manifest.
 - `.github/workflows/tag-on-merge.yml` — the CalVer tag at every merge commit.
 
 ## Related
